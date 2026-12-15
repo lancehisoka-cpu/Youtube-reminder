@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Subscription Reminder</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.15); opacity: 0; }
+      100% { transform: scale(1.15); opacity: 0; }
+    }
+    .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background-color: currentColor;
+      animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-red-600 flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.94C17.93 4.8 12 4.8 12 4.8s-5.93 0-7.64.45a2.75 2.75 0 0 0-1.94 1.94A28.7 28.7 0 0 0 2 12a28.7 28.7 0 0 0 .42 4.81 2.75 2.75 0 0 0 1.94 1.94c1.71.45 7.64.45 7.64.45s5.93 0 7.64-.45a2.75 2.75 0 0 0 1.94-1.94A28.7 28.7 0 0 0 22 12a28.7 28.7 0 0 0-.42-4.81zM10 15.2V8.8l5.5 3.2-5.5 3.2z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">YouTube Billing Reminder</h1>
+          <p class="text-xs text-slate-500 truncate">7-day advance monthly alerts</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors" title="Toggle alert sound">
+          <svg id="sound-on-icon" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+          </svg>
+          <svg id="sound-off-icon" class="w-4 h-4 text-slate-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+          <span class="hidden sm:inline" id="sound-label">Sound On</span>
+        </button>
+
+        <button id="add-sub-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span>Add Plan</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Active Reminder Alert Banner (shown when inside 7-day window, due today, or testing) -->
+    <div id="alert-banner" class="hidden rounded-2xl border p-4 sm:p-5 shadow-sm transition-all">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div id="alert-icon-wrap" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="alert-title" class="text-sm sm:text-base font-bold">Upcoming Renewal Reminder</h2>
+              <span id="alert-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <p id="alert-message" class="text-sm mt-1 opacity-90"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="banner-mark-paid-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/90 hover:bg-white text-slate-900 border border-slate-200/80 shadow-sm transition-colors">
+            Mark Cycle Paid
+          </button>
+          <button id="banner-dismiss-btn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/5 transition-colors">
+            Dismiss
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subscription Tabs (if multiple) + Date Preview Bar -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3 sm:px-4">
+      <div id="sub-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0"></div>
+
+      <div class="flex items-center gap-2 flex-wrap text-xs">
+        <span class="text-slate-500 font-medium">Preview date:</span>
+        <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+          <button type="button" data-sim="today" class="sim-btn px-2.5 py-1 rounded-md font-medium transition-colors">Today</button>
+          <button type="button" data-sim="reminder" class="sim-btn px-2.5 py-1 rounded-md font-medium transition-colors">1 Week Before</button>
+          <button type="button" data-sim="due" class="sim-btn px-2.5 py-1 rounded-md font-medium transition-colors">Due Day</button>
+        </div>
+        <input id="sim-date-input" type="date" class="px-2 py-1 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" aria-label="Custom preview date" />
+      </div>
+    </div>
+
+    <!-- Main Dashboard Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Left 2 Columns: Hero Card & Cycle Progress -->
+      <div class="lg:col-span-2 space-y-6">
+        <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <span id="status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold">
+                  <span class="relative w-2 h-2 rounded-full bg-current pulse-dot"></span>
+                  <span id="status-pill-text">On Track</span>
+                </span>
+                <span id="payment-badge" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full"></span>
+              </div>
+              <h2 id="hero-plan-name" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3 tracking-tight">YouTube Premium</h2>
+              <p class="text-sm text-slate-500 mt-1">
+                Renews monthly on day <strong id="hero-billing-day" class="text-slate-700">14</strong> &middot; Reminder set <strong id="hero-lead-days" class="text-slate-700">7 days</strong> prior
+              </p>
+            </div>
+
+            <div class="sm:text-right">
+              <div class="text-xs font-medium uppercase tracking-wider text-slate-400">Monthly Cost</div>
+              <div id="hero-amount" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums mt-0.5">R 81.99</div>
+              <div id="hero-annual" class="text-xs text-slate-500 tabular-nums mt-0.5">R 983.88 / year</div>
+            </div>
+          </div>
+
+          <!-- Key Dates KPI Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
+            <div class="rounded-xl bg-amber-50/70 border border-amber-200/70 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-amber-800 uppercase tracking-wide">Next Reminder</span>
+                <span class="text-xs font-bold text-amber-700 tabular-nums" id="kpi-reminder-countdown">in 23 days</span>
+              </div>
+              <div id="kpi-reminder-date" class="text-lg font-bold text-slate-900 mt-1 tabular-nums">Thu, 7 Jan 2027</div>
+              <div class="text-xs text-amber-700/90 mt-0.5">1 week before due date</div>
+            </div>
+
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Next Due Date</span>
+                <span class="text-xs font-bold text-slate-700 tabular-nums" id="kpi-due-countdown">in 30 days</span>
+              </div>
+              <div id="kpi-due-date" class="text-lg font-bold text-slate-900 mt-1 tabular-nums">Thu, 14 Jan 2027</div>
+              <div class="text-xs text-slate-500 mt-0.5">Auto-debit cycle</div>
+            </div>
+
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Cycle Status</span>
+                <span id="kpi-cycle-pct" class="text-xs font-bold text-slate-700 tabular-nums">3%</span>
+              </div>
+              <div id="kpi-cycle-label" class="text-lg font-bold text-slate-900 mt-1">Active</div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-2">
+                <div id="cycle-progress-bar" class="h-full bg-red-600 rounded-full transition-all duration-300" style="width: 3%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons: Real Calendar Exports & Browser Alerts -->
+          <div class="mt-6 pt-5 border-t border-slate-100">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Set Up Your Monthly Reminders</div>
+            <div class="flex flex-wrap gap-2.5">
+              <button id="download-ics-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 shadow-sm transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <span>Download Recurring .ics</span>
+              </button>
+
+              <a id="gcal-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 transition-colors">
+                <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                </svg>
+                <span>Add to Google Calendar</span>
+              </a>
+
+              <button id="test-alert-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition-colors">
+                <svg class="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                </svg>
+                <span>Test Reminder Alert</span>
+              </button>
+
+              <button id="enable-notif-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200/70 transition-colors">
+                <span id="notif-status-text">Enable Browser Alerts</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12-Month Upcoming Schedule -->
+        <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">12-Month Reminder &amp; Billing Schedule</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Click any month's button to mark it paid or reset it.</p>
+            </div>
+            <div class="text-xs font-medium text-slate-500 tabular-nums" id="schedule-summary">0 of 12 marked paid</div>
+          </div>
+
+          <div class="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-2.5 pr-3">Cycle</th>
+                  <th class="py-2.5 px-3">Reminder Date</th>
+                  <th class="py-2.5 px-3">Due Date</th>
+                  <th class="py-2.5 px-3 text-right">Amount</th>
+                  <th class="py-2.5 pl-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="schedule-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Edit Subscription Settings -->
+      <div class="space-y-6">
+        <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">Plan &amp; Reminder Settings</h3>
+            <button id="delete-sub-btn" type="button" class="hidden text-xs font-medium text-red-600 hover:text-red-700">Delete</button>
+          </div>
+
+          <form id="settings-form" class="space-y-4">
+            <div>
+              <label for="input-name" class="block text-xs font-semibold text-slate-700 mb-1">Subscription Name</label>
+              <input id="input-name" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label for="input-currency" class="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
+                <input id="input-currency" type="text" maxlength="4" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+              </div>
+              <div class="col-span-2">
+                <label for="input-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monthly Amount</label>
+                <input id="input-amount" type="number" step="0.01" min="0" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="input-day" class="block text-xs font-semibold text-slate-700 mb-1">Monthly Due Day (1–31)</label>
+              <input id="input-day" type="number" min="1" max="31" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+              <p class="text-[11px] text-slate-400 mt-1">Automatically adjusts for shorter months (e.g. Feb).</p>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="input-lead" class="block text-xs font-semibold text-slate-700">Remind Me Before Due</label>
+                <span id="lead-preview-label" class="text-xs font-bold text-red-600 tabular-nums">7 days</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 mb-2">
+                <button type="button" data-lead="3" class="lead-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 transition-colors">3 days</button>
+                <button type="button" data-lead="7" class="lead-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 transition-colors">1 week (7d)</button>
+                <button type="button" data-lead="14" class="lead-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 transition-colors">2 weeks</button>
+              </div>
+              <input id="input-lead" type="range" min="1" max="14" class="w-full accent-red-600 cursor-pointer" />
+            </div>
+
+            <div>
+              <label for="input-payment" class="block text-xs font-semibold text-slate-700 mb-1">Payment Method Note</label>
+              <input id="input-payment" type="text" placeholder="e.g. Visa-3090" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+            </div>
+
+            <div class="pt-2 flex items-center gap-2">
+              <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors">
+                Save Changes
+              </button>
+              <button id="reset-default-btn" type="button" class="py-2.5 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" title="Restore detected YouTube Premium defaults">
+                Reset
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- How Reminders Work Info Card -->
+        <section class="bg-slate-900 text-slate-100 rounded-2xl p-5 shadow-sm">
+          <h3 class="text-sm font-bold flex items-center gap-2">
+            <svg class="w-4 h-4 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>Make Alerts Automatic</span>
+          </h3>
+          <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+            For phone &amp; desktop pop-ups even when this page is closed, click <strong class="text-white">Download Recurring .ics</strong> or <strong class="text-white">Add to Google Calendar</strong>. Both include a monthly repeat rule with a 7-day advance alert.
+          </p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add Subscription Modal -->
+  <div id="add-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Add Subscription</h3>
+        <button id="close-modal-btn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form id="add-sub-form" class="space-y-4">
+        <div>
+          <label for="new-name" class="block text-xs font-semibold text-slate-700 mb-1">Plan Name</label>
+          <input id="new-name" type="text" placeholder="e.g. YouTube Music Family" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="new-currency" class="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
+            <input id="new-currency" type="text" value="R" maxlength="4" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+          </div>
+          <div class="col-span-2">
+            <label for="new-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monthly Amount</label>
+            <input id="new-amount" type="number" step="0.01" min="0" value="81.99" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="new-day" class="block text-xs font-semibold text-slate-700 mb-1">Due Day (1–31)</label>
+            <input id="new-day" type="number" min="1" max="31" value="14" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+          </div>
+          <div>
+            <label for="new-lead" class="block text-xs font-semibold text-slate-700 mb-1">Remind Days Before</label>
+            <input id="new-lead" type="number" min="1" max="14" value="7" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+          </div>
+        </div>
+        <div>
+          <label for="new-payment" class="block text-xs font-semibold text-slate-700 mb-1">Payment Method (optional)</label>
+          <input id="new-payment" type="text" placeholder="e.g. Visa-3090" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button id="cancel-modal-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700">Add Subscription</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'yt_sub_reminder_v1';
+
+      const DEFAULT_SUB = {
+        id: 'yt-premium',
+        name: 'YouTube Premium',
+        currency: 'R',
+        amount: 81.99,
+        billingDay: 14,
+        leadDays: 7,
+        paymentMethod: 'Visa-3090'
+      };
+
+      let state = {
+        subscriptions: [{ ...DEFAULT_SUB }],
+        activeId: 'yt-premium',
+        paidCycles: {}, // key: `${subId}-${YYYY-MM}` => true
+        soundEnabled: true,
+        simulatedDate: null, // 'YYYY-MM-DD' or null
+        dismissedBannerCycle: null
+      };
+
+      // Safe localStorage helpers
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.subscriptions) && parsed.subscriptions.length > 0) {
+            state.subscriptions = parsed.subscriptions;
+          }
+          if (parsed.activeId && state.subscriptions.some(s => s.id === parsed.activeId)) {
+            state.activeId = parsed.activeId;
+          } else {
+            state.activeId = state.subscriptions[0].id;
+          }
+          if (parsed.paidCycles && typeof parsed.paidCycles === 'object') {
+            state.paidCycles = parsed.paidCycles;
+          }
+          if (typeof parsed.soundEnabled === 'boolean') {
+            state.soundEnabled = parsed.soundEnabled;
+          }
+        } catch (e) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            subscriptions: state.subscriptions,
+            activeId: state.activeId,
+            paidCycles: state.paidCycles,
+            soundEnabled: state.soundEnabled
+          }));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      // Date utilities (local midnight)
+      function toLocalMidnight(d) {
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      }
+
+      function parseYMD(str) {
+        if (!str) return null;
+        const parts = str.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function formatYMD(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getReferenceDate() {
+        if (state.simulatedDate) {
+          const parsed = parseYMD(state.simulatedDate);
+          if (parsed) return parsed;
+        }
+        return toLocalMidnight(new Date());
+      }
+
+      function daysInMonth(year, monthIndex) {
+        return new Date(year, monthIndex + 1, 0).getDate();
+      }
+
+      function clampedDate(year, monthIndex, day) {
+        const maxDay = daysInMonth(year, monthIndex);
+        return new Date(year, monthIndex, Math.min(day, maxDay));
+      }
+
+      function addDays(date, days) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        d.setDate(d.getDate() + days);
+        return d;
+      }
+
+      function diffDays(a, b) {
+        const msPerDay = 86400000;
+        return Math.round((toLocalMidnight(a) - toLocalMidnight(b)) / msPerDay);
+      }
+
+      function formatShortDate(d) {
+        return d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function formatMonthYear(d) {
+        return d.toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' });
+      }
+
+      function getCycleKey(subId, dueDate) {
+        const y = dueDate.getFullYear();
+        const m = String(dueDate.getMonth() + 1).padStart(2, '0');
+        return `${subId}-${y}-${m}`;
+      }
+
+      function getNextCycleDates(sub, refDate) {
+        let year = refDate.getFullYear();
+        let month = refDate.getMonth();
+        let due = clampedDate(year, month, sub.billingDay);
+        if (diffDays(due, refDate) < 0) {
+          month += 1;
+          if (month > 11) {
+            month = 0;
+            year += 1;
+          }
+          due = clampedDate(year, month, sub.billingDay);
+        }
+        // Previous due date
+        let prevMonth = due.getMonth() - 1;
+        let prevYear = due.getFullYear();
+        if (prevMonth < 0) {
+          prevMonth = 11;
+          prevYear -= 1;
+        }
+        const prevDue = clampedDate(prevYear, prevMonth, sub.billingDay);
+        const reminder = addDays(due, -sub.leadDays);
+        return { prevDue, due, reminder };
+      }
+
+      function getActiveSub() {
+        return state.subscriptions.find(s => s.id === state.activeId) || state.subscriptions[0];
+      }
+
+      function formatMoney(currency, amount) {
+        const num = Number(amount) || 0;
+        return `${currency} ${num.toFixed(2)}`;
+      }
+
+      // Subtle Web Audio chime
+      function playChime() {
+        if (!state.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const now = ctx.currentTime;
+          [523.25, 659.25].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.12 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.12);
+            osc.stop(now + idx * 0.12 + 0.36);
+          });
+        } catch (e) {
+          // Ignore audio errors
+        }
+      }
+
+      // Toast notification
+      function showToast(title, message, tone = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-900 text-white border-slate-800',
+          warning: 'bg-amber-50 text-amber-950 border-amber-300',
+          success: 'bg-emerald-50 text-emerald-950 border-emerald-300'
+        };
+        toast.className = `pointer-events-auto rounded-xl border p-3.5 shadow-lg transition-all duration-200 ${colors[tone] || colors.info}`;
+        toast.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold">${escapeHtml(title)}</div>
+              <div class="text-xs opacity-90 mt-0.5">${escapeHtml(message)}</div>
+            </div>
+            <button type="button" class="text-xs opacity-60 hover:opacity-100 font-bold" aria-label="Close">&times;</button>
+          </div>
+        `;
+        toast.querySelector('button').addEventListener('click', () => toast.remove());
+        container.appendChild(toast);
+        setTimeout(() => {
+          if (toast.parentNode) toast.remove();
+        }, 5000);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // ICS Generator (Recurring monthly with 7-day VALARM)
+      function downloadICS(sub, dueDate) {
+        const pad = n => String(n).padStart(2, '0');
+        const fmtICSDate = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+        const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const dtStart = fmtICSDate(dueDate);
+        const dtEnd = fmtICSDate(addDays(dueDate, 1));
+        const uid = `${sub.id}-${Date.now()}@yt-reminder.local`;
+        const summary = `${sub.name} Due (${formatMoney(sub.currency, sub.amount)})`;
+        const desc = `Monthly ${sub.name} renewal (${formatMoney(sub.currency, sub.amount)}). Payment: ${sub.paymentMethod || 'Default method'}.`;
+
+        const icsLines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//YouTube Billing Reminder//EN',
+          'CALSCALE:GREGORIAN',
+          'METHOD:PUBLISH',
+          'BEGIN:VEVENT',
+          `UID:${uid}`,
+          `DTSTAMP:${nowStamp}`,
+          `DTSTART;VALUE=DATE:${dtStart}`,
+          `DTEND;VALUE=DATE:${dtEnd}`,
+          `RRULE:FREQ=MONTHLY;BYMONTHDAY=${sub.billingDay}`,
+          `SUMMARY:${summary}`,
+          `DESCRIPTION:${desc}`,
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:Reminder: ${sub.name} is due in ${sub.leadDays} day(s)!`,
+          `TRIGGER:-P${sub.leadDays}D`,
+          'END:VALARM',
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ];
+
+        const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${sub.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-reminder.ics`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Calendar File Downloaded', `Import into Google, Apple, or Outlook Calendar for a ${sub.leadDays}-day advance alert every month.`, 'success');
+      }
+
+      function buildGoogleCalendarUrl(sub, reminderDate, dueDate) {
+        const pad = n => String(n).padStart(2, '0');
+        const fmt = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+        const start = fmt(reminderDate);
+        const end = fmt(addDays(reminderDate, 1));
+        const title = encodeURIComponent(`Reminder: ${sub.name} due in ${sub.leadDays} days (${formatMoney(sub.currency, sub.amount)})`);
+        const details = encodeURIComponent(`${sub.name} renews on day ${sub.billingDay} of every month (next due: ${formatShortDate(dueDate)}). Payment method: ${sub.paymentMethod || 'N/A'}.`);
+        const recur = encodeURIComponent(`RRULE:FREQ=MONTHLY;BYMONTHDAY=${reminderDate.getDate()}`);
+        return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}&recur=${recur}`;
+      }
+
+      function triggerAlertExperience(sub, dueDate, daysLeft, isTest = false) {
+        playChime();
+        const msg = daysLeft === 0
+          ? `${sub.name} (${formatMoney(sub.currency, sub.amount)}) is due today!`
+          : `${sub.name} (${formatMoney(sub.currency, sub.amount)}) is due in ${daysLeft} day${daysLeft === 1 ? '' : 's'} on ${formatShortDate(dueDate)}.`;
+        showToast(isTest ? 'Test Reminder Alert' : 'Subscription Reminder', msg, 'warning');
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(`${sub.name} Reminder`, { body: msg });
+          } catch (e) {
+            // Ignore if blocked in embedded context
+          }
+        }
+      }
+
+      // Main Render
+      function render(forceShowBanner = false) {
+        const sub = getActiveSub();
+        const refDate = getReferenceDate();
+        const { prevDue, due, reminder } = getNextCycleDates(sub, refDate);
+        const daysUntilDue = diffDays(due, refDate);
+        const daysUntilReminder = diffDays(reminder, refDate);
+        const cycleKey = getCycleKey(sub.id, due);
+        const isPaid = Boolean(state.paidCycles[cycleKey]);
+
+        // Sound button
+        const soundOnIcon = document.getElementById('sound-on-icon');
+        const soundOffIcon = document.getElementById('sound-off-icon');
+        const soundLabel = document.getElementById('sound-label');
+        soundOnIcon.classList.toggle('hidden', !state.soundEnabled);
+        soundOffIcon.classList.toggle('hidden', state.soundEnabled);
+        soundLabel.textContent = state.soundEnabled ? 'Sound On' : 'Muted';
+
+        // Subscription Tabs
+        const tabsEl = document.getElementById('sub-tabs');
+        tabsEl.innerHTML = '';
+        state.subscriptions.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = item.id === sub.id;
+          btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            active ? 'bg-red-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+          }`;
+          btn.textContent = item.name;
+          btn.addEventListener('click', () => {
+            state.activeId = item.id;
+            state.dismissedBannerCycle = null;
+            saveState();
+            render();
+          });
+          tabsEl.appendChild(btn);
+        });
+
+        // Simulator buttons & date input
+        document.getElementById('sim-date-input').value = formatYMD(refDate);
+        document.querySelectorAll('.sim-btn').forEach(btn => {
+          const mode = btn.getAttribute('data-sim');
+          let isActive = false;
+          if (mode === 'today' && !state.simulatedDate) isActive = true;
+          if (mode === 'reminder' && state.simulatedDate === formatYMD(reminder)) isActive = true;
+          if (mode === 'due' && state.simulatedDate === formatYMD(due)) isActive = true;
+          btn.className = `sim-btn px-2.5 py-1 rounded-md font-medium transition-colors ${
+            isActive ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+          }`;
+        });
+
+        // Hero Section
+        document.getElementById('hero-plan-name').textContent = sub.name;
+        document.getElementById('hero-billing-day').textContent = sub.billingDay;
+        document.getElementById('hero-lead-days').textContent = `${sub.leadDays} day${sub.leadDays === 1 ? '' : 's'}`;
+        document.getElementById('hero-amount').textContent = formatMoney(sub.currency, sub.amount);
+        document.getElementById('hero-annual').textContent = `${formatMoney(sub.currency, sub.amount * 12)} / year`;
+
+        const payBadge = document.getElementById('payment-badge');
+        if (sub.paymentMethod && sub.paymentMethod.trim()) {
+          payBadge.textContent = `Paid via ${sub.paymentMethod}`;
+          payBadge.classList.remove('hidden');
+        } else {
+          payBadge.classList.add('hidden');
+        }
+
+        // Status Pill
+        const statusPill = document.getElementById('status-pill');
+        const statusText = document.getElementById('status-pill-text');
+        if (isPaid) {
+          statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700';
+          statusText.textContent = 'Cycle Paid';
+        } else if (daysUntilDue === 0) {
+          statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700';
+          statusText.textContent = 'Due Today';
+        } else if (daysUntilDue <= sub.leadDays) {
+          statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800';
+          statusText.textContent = 'Reminder Active';
+        } else {
+          statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700';
+          statusText.textContent = 'On Track';
+        }
+
+        // KPIs
+        document.getElementById('kpi-reminder-date').textContent = formatShortDate(reminder);
+        document.getElementById('kpi-reminder-countdown').textContent =
+          daysUntilReminder === 0 ? 'Today!' :
+          daysUntilReminder < 0 ? `${Math.abs(daysUntilReminder)}d ago` :
+          `in ${daysUntilReminder}d`;
+
+        document.getElementById('kpi-due-date').textContent = formatShortDate(due);
+        document.getElementById('kpi-due-countdown').textContent =
+          daysUntilDue === 0 ? 'Today!' : `in ${daysUntilDue}d`;
+
+        const totalCycleDays = Math.max(1, diffDays(due, prevDue));
+        const elapsedDays = Math.max(0, Math.min(totalCycleDays, diffDays(refDate, prevDue)));
+        const pct = Math.round((elapsedDays / totalCycleDays) * 100);
+        document.getElementById('kpi-cycle-pct').textContent = `${pct}%`;
+        document.getElementById('kpi-cycle-label').textContent = isPaid ? 'Settled' : (daysUntilDue <= sub.leadDays ? 'Due Soon' : 'Active');
+        document.getElementById('cycle-progress-bar').style.width = `${pct}%`;
+
+        // Google Calendar Link
+        document.getElementById('gcal-link').href = buildGoogleCalendarUrl(sub, reminder, due);
+
+        // Alert Banner
+        const banner = document.getElementById('alert-banner');
+        const inWindow = !isPaid && daysUntilDue <= sub.leadDays;
+        const shouldShowBanner = forceShowBanner || (inWindow && state.dismissedBannerCycle !== cycleKey);
+        if (shouldShowBanner) {
+          banner.classList.remove('hidden');
+          const iconWrap = document.getElementById('alert-icon-wrap');
+          const badge = document.getElementById('alert-badge');
+          const titleEl = document.getElementById('alert-title');
+          const msgEl = document.getElementById('alert-message');
+
+          if (daysUntilDue === 0) {
+            banner.className = 'rounded-2xl border p-4 sm:p-5 shadow-sm bg-red-50 border-red-200 text-red-950';
+            iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-red-600 text-white';
+            badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-red-200 text-red-900';
+            badge.textContent = 'Due Today';
+            titleEl.textContent = `${sub.name} renews today`;
+            msgEl.textContent = `Your ${formatMoney(sub.currency, sub.amount)} charge is scheduled for today (${formatShortDate(due)})${sub.paymentMethod ? ` on ${sub.paymentMethod}` : ''}.`;
+          } else {
+            banner.className = 'rounded-2xl border p-4 sm:p-5 shadow-sm bg-amber-50 border-amber-200 text-amber-950';
+            iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-500 text-white';
+            badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900';
+            badge.textContent = daysUntilDue <= sub.leadDays ? `${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'} left` : 'Alert Preview';
+            titleEl.textContent = `${sub.name} reminder — due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}`;
+            msgEl.textContent = `Heads up: ${formatMoney(sub.currency, sub.amount)} will be billed on ${formatShortDate(due)}${sub.paymentMethod ? ` via ${sub.paymentMethod}` : ''}.`;
+          }
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        // Notification permission label
+        const notifText = document.getElementById('notif-status-text');
+        if (!('Notification' in window)) {
+          notifText.textContent = 'Browser Alerts Unsupported';
+        } else if (Notification.permission === 'granted') {
+          notifText.textContent = 'Browser Alerts Enabled';
+        } else if (Notification.permission === 'denied') {
+          notifText.textContent = 'Browser Alerts Blocked';
+        } else {
+          notifText.textContent = 'Enable Browser Alerts';
+        }
+
+        // 12-Month Schedule Table
+        const tbody = document.getElementById('schedule-tbody');
+        tbody.innerHTML = '';
+        let paidCount = 0;
+
+        for (let i = 0; i < 12; i++) {
+          let m = due.getMonth() + i;
+          let y = due.getFullYear() + Math.floor(m / 12);
+          m = m % 12;
+          const rowDue = clampedDate(y, m, sub.billingDay);
+          const rowRem = addDays(rowDue, -sub.leadDays);
+          const rowKey = getCycleKey(sub.id, rowDue);
+          const rowPaid = Boolean(state.paidCycles[rowKey]);
+          if (rowPaid) paidCount++;
+
+          const rowDaysToDue = diffDays(rowDue, refDate);
+          const isCurrent = i === 0;
+
+          const tr = document.createElement('tr');
+          tr.className = isCurrent ? 'bg-red-50/40' : 'hover:bg-slate-50/80';
+
+          let statusBadge = '';
+          if (rowPaid) {
+            statusBadge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Paid</span>';
+          } else if (rowDaysToDue === 0) {
+            statusBadge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800">Due Today</span>';
+          } else if (rowDaysToDue <= sub.leadDays) {
+            statusBadge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Reminder Window</span>';
+          } else {
+            statusBadge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Upcoming</span>';
+          }
+
+          tr.innerHTML = `
+            <td class="py-3 pr-3 font-semibold text-slate-900 whitespace-nowrap">
+              ${escapeHtml(formatMonthYear(rowDue))}
+              ${isCurrent ? '<span class="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-red-600">Next</span>' : ''}
+            </td>
+            <td class="py-3 px-3 text-slate-600 whitespace-nowrap tabular-nums">${escapeHtml(formatShortDate(rowRem))}</td>
+            <td class="py-3 px-3 text-slate-900 font-medium whitespace-nowrap tabular-nums">${escapeHtml(formatShortDate(rowDue))}</td>
+            <td class="py-3 px-3 text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums">${escapeHtml(formatMoney(sub.currency, sub.amount))}</td>
+            <td class="py-3 pl-3 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-2">
+                ${statusBadge}
+                <button type="button" class="toggle-paid-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                  rowPaid
+                    ? 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                    : 'border-slate-300 text-slate-800 hover:bg-slate-900 hover:text-white hover:border-slate-900'
+                }">
+                  ${rowPaid ? 'Undo' : 'Mark Paid'}
+                </button>
+              </div>
+            </td>
+          `;
+
+          tr.querySelector('.toggle-paid-btn').addEventListener('click', () => {
+            if (state.paidCycles[rowKey]) {
+              delete state.paidCycles[rowKey];
+            } else {
+              state.paidCycles[rowKey] = true;
+            }
+            saveState();
+            render();
+          });
+
+          tbody.appendChild(tr);
+        }
+
+        document.getElementById('schedule-summary').textContent = `${paidCount} of 12 marked paid`;
+
+        // Sync Settings Form
+        document.getElementById('input-name').value = sub.name;
+        document.getElementById('input-currency').value = sub.currency;
+        document.getElementById('input-amount').value = sub.amount;
+        document.getElementById('input-day').value = sub.billingDay;
+        document.getElementById('input-lead').value = sub.leadDays;
+        document.getElementById('lead-preview-label').textContent = `${sub.leadDays} day${sub.leadDays === 1 ? '' : 's'}`;
+        document.getElementById('input-payment').value = sub.paymentMethod || '';
+
+        document.querySelectorAll('.lead-preset-btn').forEach(btn => {
+          const val = Number(btn.getAttribute('data-lead'));
+          const active = val === Number(sub.leadDays);
+          btn.className = `lead-preset-btn py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+            active ? 'bg-red-50 border-red-300 text-red-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+          }`;
+        });
+
+        const deleteBtn = document.getElementById('delete-sub-btn');
+        deleteBtn.classList.toggle('hidden', state.subscriptions.length <= 1);
+      }
+
+      // Event Listeners
+      document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        render();
+      });
+
+      document.getElementById('banner-mark-paid-btn').addEventListener('click', () => {
+        const sub = getActiveSub();
+        const { due } = getNextCycleDates(sub, getReferenceDate());
+        const key = getCycleKey(sub.id, due);
+        state.paidCycles[key] = true;
+        saveState();
+        showToast('Marked as Paid', `${sub.name} for ${formatMonthYear(due)} marked paid.`, 'success');
+        render();
+      });
+
+      document.getElementById('banner-dismiss-btn').addEventListener('click', () => {
+        const sub = getActiveSub();
+        const { due } = getNextCycleDates(sub, getReferenceDate());
+        state.dismissedBannerCycle = getCycleKey(sub.id, due);
+        render();
+      });
+
+      // Date simulator controls
+      document.querySelectorAll('.sim-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-sim');
+          const sub = getActiveSub();
+          const realToday = toLocalMidnight(new Date());
+          const { due, reminder } = getNextCycleDates(sub, realToday);
+
+          if (mode === 'today') {
+            state.simulatedDate = null;
+            render();
+          } else if (mode === 'reminder') {
+            state.simulatedDate = formatYMD(reminder);
+            state.dismissedBannerCycle = null;
+            render();
+            triggerAlertExperience(sub, due, sub.leadDays, false);
+          } else if (mode === 'due') {
+            state.simulatedDate = formatYMD(due);
+            state.dismissedBannerCycle = null;
+            render();
+            triggerAlertExperience(sub, due, 0, false);
+          }
+        });
+      });
+
+      document.getElementById('sim-date-input').addEventListener('change', (e) => {
+        const val = e.target.value;
+        state.simulatedDate = val || null;
+        state.dismissedBannerCycle = null;
+        render();
+      });
+
+      // Action buttons
+      document.getElementById('download-ics-btn').addEventListener('click', () => {
+        const sub = getActiveSub();
+        const { due } = getNextCycleDates(sub, getReferenceDate());
+        downloadICS(sub, due);
+      });
+
+      document.getElementById('test-alert-btn').addEventListener('click', () => {
+        const sub = getActiveSub();
+        const refDate = getReferenceDate();
+        const { due } = getNextCycleDates(sub, refDate);
+        const daysLeft = diffDays(due, refDate);
+        state.dismissedBannerCycle = null;
+        render(true);
+        triggerAlertExperience(sub, due, daysLeft, true);
+      });
+
+      document.getElementById('enable-notif-btn').addEventListener('click', async () => {
+        if (!('Notification' in window)) {
+          showToast('Not Supported', 'Your browser does not support desktop notifications. Use the .ics calendar export instead.', 'warning');
+          return;
+        }
+        try {
+          const perm = await Notification.requestPermission();
+          render();
+          if (perm === 'granted') {
+            showToast('Notifications Enabled', 'You will receive browser alerts when this tab is open during your reminder window.', 'success');
+          } else {
+            showToast('Permission Not Granted', 'Use "Download Recurring .ics" or "Add to Google Calendar" for guaranteed alerts.', 'warning');
+          }
+        } catch (e) {
+          showToast('Notification Blocked', 'Browser notifications are restricted here. Use the .ics calendar export instead.', 'warning');
+        }
+      });
+
+      // Settings Form
+      document.getElementById('input-lead').addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        document.getElementById('lead-preview-label').textContent = `${val} day${val === 1 ? '' : 's'}`;
+      });
+
+      document.querySelectorAll('.lead-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.getAttribute('data-lead'));
+          document.getElementById('input-lead').value = val;
+          document.getElementById('lead-preview-label').textContent = `${val} day${val === 1 ? '' : 's'}`;
+        });
+      });
+
+      document.getElementById('settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const sub = getActiveSub();
+        sub.name = document.getElementById('input-name').value.trim() || 'YouTube Premium';
+        sub.currency = document.getElementById('input-currency').value.trim() || 'R';
+        sub.amount = Math.max(0, Number(document.getElementById('input-amount').value) || 0);
+        sub.billingDay = Math.min(31, Math.max(1, Math.round(Number(document.getElementById('input-day').value) || 14)));
+        sub.leadDays = Math.min(14, Math.max(1, Math.round(Number(document.getElementById('input-lead').value) || 7)));
+        sub.paymentMethod = document.getElementById('input-payment').value.trim();
+        state.dismissedBannerCycle = null;
+        saveState();
+        render();
+        showToast('Settings Saved', `${sub.name} updated with a ${sub.leadDays}-day advance reminder.`, 'success');
+      });
+
+      document.getElementById('reset-default-btn').addEventListener('click', () => {
+        const sub = getActiveSub();
+        Object.assign(sub, { ...DEFAULT_SUB, id: sub.id });
+        state.simulatedDate = null;
+        state.dismissedBannerCycle = null;
+        saveState();
+        render();
+        showToast('Defaults Restored', 'Restored YouTube Premium (R 81.99/mo on the 14th, 7-day reminder).', 'info');
+      });
+
+      document.getElementById('delete-sub-btn').addEventListener('click', () => {
+        if (state.subscriptions.length <= 1) return;
+        const removed = getActiveSub();
+        state.subscriptions = state.subscriptions.filter(s => s.id !== removed.id);
+        state.activeId = state.subscriptions[0].id;
+        saveState();
+        render();
+        showToast('Removed', `${removed.name} was removed.`, 'info');
+      });
+
+      // Add Subscription Modal
+      const modal = document.getElementById('add-modal');
+      const openModal = () => modal.classList.remove('hidden');
+      const closeModal = () => modal.classList.add('hidden');
+
+      document.getElementById('add-sub-btn').addEventListener('click', openModal);
+      document.getElementById('close-modal-btn').addEventListener('click', closeModal);
+      document.getElementById('cancel-modal-btn').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+
+      document.getElementById('add-sub-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = 'sub-' + Date.now();
+        const newSub = {
+          id,
+          name: document.getElementById('new-name').value.trim() || 'YouTube Subscription',
+          currency: document.getElementById('new-currency').value.trim() || 'R',
+          amount: Math.max(0, Number(document.getElementById('new-amount').value) || 0),
+          billingDay: Math.min(31, Math.max(1, Math.round(Number(document.getElementById('new-day').value) || 14))),
+          leadDays: Math.min(14, Math.max(1, Math.round(Number(document.getElementById('new-lead').value) || 7))),
+          paymentMethod: document.getElementById('new-payment').value.trim()
+        };
+        state.subscriptions.push(newSub);
+        state.activeId = id;
+        saveState();
+        closeModal();
+        document.getElementById('add-sub-form').reset();
+        render();
+        showToast('Subscription Added', `${newSub.name} added with a ${newSub.leadDays}-day reminder.`, 'success');
+      });
+
+      // Initialize
+      loadState();
+      render();
+    })();
+  </script>
+</body>
+</html>
