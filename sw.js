@@ -1,5 +1,23 @@
-const CACHE_NAME = 'yt-reminder-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'yt-reminder-v3';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './src/styles/main.css',
+  './src/js/config.js',
+  './src/js/utils/format.js',
+  './src/js/utils/date.js',
+  './src/js/state.js',
+  './src/js/services/alerts.js',
+  './src/js/services/calendar.js',
+  './src/js/ui/dom.js',
+  './src/js/ui/modal.js',
+  './src/js/ui/render.js',
+  './src/js/events.js',
+  './src/js/main.js'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
